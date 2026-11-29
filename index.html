@@ -52,7 +52,6 @@
    <a class="tab" href="theory.html">Теория</a>
   <button class="tab active" data-tab="dna">ДНК → белок</button>
   <button class="tab" data-tab="mito">Митоз и мейоз</button>
-  <button class="tab" data-tab="trna">тРНК и трансляция</button>
   <a class="tab" href="dna3d.html"> ДНК и репликация</a>
   <a class="tab" href="amino.html"> Аминокислоты</a>
   <a class="tab" href="virus3d.html">Бактериофаг</a>
@@ -657,118 +656,6 @@ async function runMeiosis(my){
   setInfoMito('<b>Мейоз завершён:</b> 4 гаплоидные клетки (n), каждая генетически уникальна.');
   await wait(1500);if(my!==runToken)return;
   clearAll();
-}
-
-/* ================= ВКЛАДКА 3: тРНК ================= */
-function buildTRNAModel(){
-  clearAll();
-  trnaModel=new THREE.Group();scene.add(trnaModel);
-  const body='#e8b04b',arm='#74c0fc';
-  addCyl(trnaModel,new THREE.Vector3(0,0.4,0),new THREE.Vector3(0,2.4,0),0.14,body);
-  addSphere(trnaModel,new THREE.Vector3(0,2.65,0),0.3,'#a9e34b');
-  addSphere(trnaModel,new THREE.Vector3(0,3.25,0),0.38,'#ff6b6b');
-  addCyl(trnaModel,new THREE.Vector3(0,1.9,0),new THREE.Vector3(-1.5,2.4,0),0.1,body);
-  addSphere(trnaModel,new THREE.Vector3(-1.7,2.6,0),0.22,body);
-  addCyl(trnaModel,new THREE.Vector3(0,0.9,0),new THREE.Vector3(-1.4,0.5,0),0.1,body);
-  addSphere(trnaModel,new THREE.Vector3(-1.6,0.35,0),0.22,body);
-  addCyl(trnaModel,new THREE.Vector3(0,0.5,0),new THREE.Vector3(0.9,-0.6,0),0.1,arm);
-  const anticodon=seq.length>=3?seq.slice(0,3).map(l=>l==='T'?'U':l):['A','U','G'];
-  anticodon.forEach((b,j)=>
-    addSphere(trnaModel,new THREE.Vector3(0.55+j*0.6,-0.75,0),0.22,COLORS[COMP_R[b]]));
-  const lab=(t,x,y,s)=>{const sp=makeLabel(t,s);sp.position.set(x,y,0);trnaModel.add(sp);};
-  lab('Акцепторный стебель',0,1.7,0.9);
-  lab('Аминокислота',0,3.75,0.9);
-  lab('D-петля',-1.9,3.0,0.8);
-  lab('T-петля',-1.9,0.1,0.8);
-  lab('Антикодон',1.6,-0.9,0.9);
-  setInfoTrna('Модель тРНК: акцепторный стебель с 3′-концем (САА) несёт аминокислоту, внизу справа — антикодон, комплементарный кодону. Модель вращается автоматически; сцену можно крутить мышью.');
-}
-
-async function translationDemo(my){
-  phase='translating';
-  clearAll();
-  if(seq.length<3)seq='ATGGCCTATCGTAAAGGCTAA'.split('');
-  const s=seq;
-  const L=(s.length-1)*1.05;
-  mrnaGroup=new THREE.Group();scene.add(mrnaGroup);
-  s.forEach((l,i)=>{
-    const b=l==='T'?'U':l;
-    mrnaMeshes.push(addSphere(mrnaGroup,new THREE.Vector3(-L/2+i*1.05,0.4,0),0.26,COLORS[b]));
-  });
-  for(let i=1;i<s.length;i++)
-    addCyl(mrnaGroup,mrnaMeshes[i-1].position.clone(),mrnaMeshes[i].position.clone(),0.07,'#74c0fc');
-  ribGroup=new THREE.Group();scene.add(ribGroup);
-  const small=addSphere(ribGroup,new THREE.Vector3(0,-0.35,0),0.85,'#339af0');
-  small.material.transparent=true;small.material.opacity=0.4;
-  const large=addSphere(ribGroup,new THREE.Vector3(0,1.4,0),1.15,'#1c7ed6');
-  large.material.transparent=true;large.material.opacity=0.3;
-  const mA=makeLabel('A',0.7);mA.position.set(1.05,-1.5,0);ribGroup.add(mA);
-  const mP=makeLabel('P',0.7);mP.position.set(0,-1.5,0);ribGroup.add(mP);
-  const mE=makeLabel('E',0.7);mE.position.set(-1.05,-1.5,0);ribGroup.add(mE);
-  chainGroup=new THREE.Group();scene.add(chainGroup);
-  chain=[];chainBonds=[];
-  setInfoTrna('Инициация: рибосома садится на мРНК, стартовая тРНК занимает P-участок.');
-  await moveCam(new THREE.Vector3(0,4,16),new THREE.Vector3(0,0.3,0),900);
-  if(my!==runToken)return;
-  const codonsN=Math.floor(s.length/3);
-  for(let c=0;c<codonsN;c++){
-    if(my!==runToken)return;
-    const codonU=s.slice(3*c,3*c+3).map(l=>l==='T'?'U':l).join('');
-    const aa=CODONS[codonU.replace(/U/g,'T')];
-    const cx=mrnaMeshes[3*c+1].position.x;
-    const P=cx,A=cx+1.05;
-    const ribTarget=c===0?cx:A-1.05;
-    const rx0=ribGroup.position.x;
-    await tween(c===0?500:260/speed,p=>ribGroup.position.x=rx0+(ribTarget-rx0)*p);
-    if(my!==runToken)return;
-    if(aa==='Stop'){
-      setInfoTrna(`Стоп-кодон <b>${codonU}</b> — терминация: полипептид освобождается.`);
-      await wait(600);if(my!==runToken)return;
-      break;
-    }
-    const targetX=c===0?P:A;
-    const tr=makeTRNA(codonU,aa);
-    tr.position.set(targetX+2.2,4.5,0);scene.add(tr);
-    setInfoTrna(`Кодон <b>${codonU}</b>: тРНК с антикодоном <b>${codonU.split('').map(ch=>COMP_R[ch]).join('')}</b> приносит <span style="color:${AA_INFO[aa][1]}">${AA_INFO[aa][0]}</span>.`);
-    await tween(420/speed,p=>{
-      tr.position.x=targetX+2.2-2.2*p;
-      tr.position.y=4.5-3.1*p;
-      tr.rotation.z=0.6*(1-p);
-    });
-    if(my!==runToken)return;
-    if(c>0){
-      setInfoTrna('Пептидная связь: цепь с P-тРНК переносится на новую аминокислоту.');
-      await wait(400);if(my!==runToken)return;
-    }
-    const aaSphere=tr.userData.aa;
-    const from=new THREE.Vector3();aaSphere.getWorldPosition(from);
-    const cSphere=addSphere(chainGroup,from,0.36,AA_INFO[aa][1]);
-    cSphere.userData.aa=AA_INFO[aa][0];
-    tr.remove(aaSphere);
-    await Promise.all(chain.map(it=>{const fx=it.position.x;
-      return tween(260/speed,p=>it.position.x=fx-1.05*p);}));
-    if(my!==runToken)return;
-    chain.push(cSphere);
-    const slot=new THREE.Vector3(targetX,-2.3,0);
-    await tween(300/speed,p=>cSphere.position.lerpVectors(from,slot,p));
-    if(my!==runToken)return;
-    redrawChainBonds();
-    await tween(380/speed,p=>{
-      tr.position.x=targetX-1.05*p;
-      tr.position.y=0.5+2.5*p;
-    });
-    if(my!==runToken)return;
-    scene.remove(tr);
-    await wait(150);
-    if(my!==runToken)return;
-  }
-  if(my!==runToken)return;
-  redrawChainBonds();
-  const txt=chain.map(m=>m.userData.aa).join('–');
-  setInfoTrna(`Белок собран (${chain.length} аминокислот): ${txt}`);
-  await tween(700,p=>chainGroup.position.y=-2.2*p);
-  if(my!==runToken)return;
-  phase='done';
 }
 
 /* ================= ВКЛАДКИ И UI ================= */
